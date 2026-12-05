@@ -198,7 +198,8 @@ enum MediaKey: Int { case soundUp = 0, soundDown = 1, brightnessUp = 2, brightne
 
     func start() {
         guard tap == nil else { return }
-        let mask = CGEventMask(1 << 14) // NX_SYSDEFINED
+        // NX_SYSDEFINED for media keys, plus key down and up for keyboards that send F14 and F15 for brightness.
+        let mask = CGEventMask(1 << 14) | CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
         let info = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: mask, callback: { _, type, event, info in
@@ -229,6 +230,7 @@ enum MediaKey: Int { case soundUp = 0, soundDown = 1, brightnessUp = 2, brightne
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
+        if type == .keyDown || type == .keyUp { return processFunctionKey(type, event) }
         guard let ns = NSEvent(cgEvent: event), ns.type == .systemDefined, ns.subtype.rawValue == 8 else { return false }
         let code = (ns.data1 & 0xFFFF0000) >> 16
         guard let key = MediaKey(rawValue: code) else { return false }
@@ -240,6 +242,29 @@ enum MediaKey: Int { case soundUp = 0, soundDown = 1, brightnessUp = 2, brightne
         }
         guard swallowedDown.remove(code) != nil else { return false }
         onRelease?(key, ns.modifierFlags)
+        return true
+    }
+
+    /// Many external and Windows-layout keyboards send F14 and F15 for brightness down and up.
+    /// macOS then changes only the display under the pointer, so the app handles them like the media keys.
+    private func processFunctionKey(_ type: CGEventType, _ event: CGEvent) -> Bool {
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        let key: MediaKey
+        switch keyCode {
+        case 107: key = .brightnessDown // F14
+        case 113: key = .brightnessUp   // F15
+        default: return false
+        }
+        let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
+        guard flags.isDisjoint(with: [.command, .control]) else { return false }
+        let id = 1000 + Int(keyCode)
+        if type == .keyDown {
+            guard handler?(key, flags) == true else { swallowedDown.remove(id); return false }
+            swallowedDown.insert(id)
+            return true
+        }
+        guard swallowedDown.remove(id) != nil else { return false }
+        onRelease?(key, flags)
         return true
     }
 }

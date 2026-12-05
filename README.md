@@ -12,7 +12,7 @@ Traffic stays on your local network. The app has no accounts, no cloud service a
 
 ## Features
 
-- **Keyboard control:** brightness, volume and mute keys adjust the monitor directly. Brightness moves in steps of about 1/16 like macOS. Volume accelerates like a knob: 1 per click when turning slowly, up to 8 when spinning fast. Hold Shift and Option for single steps. The volume feedback sound follows your setting in System Settings → Sound.
+- **Keyboard control:** brightness, volume and mute keys adjust the monitor directly. Keyboards that send F14 and F15 for brightness work too. Brightness moves in steps of about 1/16 like macOS. Volume accelerates like a knob: 1 per click when turning slowly, up to 8 when spinning fast. Hold Shift and Option for single steps. The volume feedback sound follows your setting in System Settings → Sound.
 - **Native-looking level banner:** an animated glass capsule with the display's name, the percentage and 16 segments appears in the top corner, styled after the one in macOS 26 and later. Drag it for continuous adjustment.
 - **Touch Bar:** the brightness control works, and a Control Strip button opens brightness and volume sliders for the monitor.
 - **Automatic plug and unplug:** the app only takes over keys while the monitor is connected.
@@ -20,6 +20,7 @@ Traffic stays on your local network. The app has no accounts, no cloud service a
 - **Menu bar panel:** brightness and volume sliders, quick toggles and presets.
 - **Presets:** Day, Night and Movie, each of which can be set from your current settings. Brightness is stored as a percentage, so presets carry over between monitors.
 - **Schedule:** change preset at set times of day.
+- **Brightness sync:** the monitor follows the brightness of the Mac's built-in display, whether it changes by keys, Touch Bar, Control Center or automatic brightness. An adjustable offset (−50 to +50 %) evens out panel differences, changes glide smoothly instead of jumping, and the monitor can switch to a warmer color tone while Night Shift is on.
 - **Automation:** switch to the Mac's input when plugged in, and optionally power the monitor off and on with your Mac.
 - **Advanced picture and sound settings:** contrast, sharpness, color, tint, shadow detail, color tone, sound mode, game mode and more.
 - **Shortcuts and Control Center:** actions for brightness, volume, mute, game mode and presets.
@@ -61,6 +62,7 @@ Accessibility access is only used to catch media keys. Sliders and presets work 
 - **Picture mode is read-only.** The test monitor refused picture mode changes in HDR, so the app only displays the current mode.
 - **The macOS volume slider and Apple's Touch Bar volume control stay greyed out.** macOS sees no volume control on DisplayPort audio. Use your keys, the app's panel, or its Touch Bar button instead.
 - **The level banner is drawn by this app.** The real macOS banner requires an entitlement that only Apple can grant (`com.apple.private.system-banner-client`), so the app draws a close match. It doesn't highlight the menu bar icon as the real one does, and an OS update may change how closely they match.
+- **Brightness sync needs the built-in display and private macOS APIs.** It reads the Mac's brightness through DisplayServices and Night Shift through CoreBrightness. It's unavailable in clamshell mode and on desktop Macs. While it's on, brightness keys always change the Mac's display and the monitor follows. Contrast isn't synced, because macOS has no contrast setting to follow.
 - **The Touch Bar button uses private macOS APIs.** If a future macOS removes them, the button won't appear, and the rest of the app is unaffected.
 
 ## What's been tested
@@ -76,6 +78,7 @@ Accessibility access is only used to catch media keys. Sliders and presets work 
 | Control Center buttons | The app responds to the signal they send; not yet tried from Control Center itself |
 | Shortcuts actions | Registered with macOS; not yet run from a shortcut |
 | Schedule | Time logic is unit-tested; not yet watched through a real change |
+| Brightness sync and Night Shift tone | Mapping is unit-tested and reading the Mac's brightness and Night Shift was checked on a MacBook; not yet watched on a monitor |
 | Switching to another input | Only tested by re-selecting the current input |
 | **Power off and on with the Mac** | **Untested on real hardware. Off by default. Keep your remote handy the first time you try it.** |
 

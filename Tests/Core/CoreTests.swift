@@ -122,4 +122,39 @@ final class CoreTests: XCTestCase {
         let again = try JSONDecoder().decode(Preset.self, from: JSONEncoder().encode(p))
         XCTAssertEqual(again, p)
     }
+    func testBrightnessSyncMapping() {
+        var s = BrightnessSync()
+        XCTAssertEqual(s.target(forMac: 0, in: 0...50), 0)
+        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 25)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 50)
+        s.offset = 10
+        XCTAssertEqual(s.target(forMac: 0, in: 0...50), 5)
+        XCTAssertEqual(s.target(forMac: 0.5, in: 0...50), 28)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 50)
+        s.offset = -20
+        XCTAssertEqual(s.target(forMac: 0.1, in: 0...50), 4)
+        XCTAssertEqual(s.target(forMac: 1, in: 0...50), 40)
+        // Even at the largest offset, every key step on a bright Mac still moves the monitor.
+        s.offset = 50
+        XCTAssertLessThan(s.target(forMac: 15.0 / 16, in: 0...50), s.target(forMac: 1, in: 0...50))
+    }
+    func testBrightnessRampReachesTarget() {
+        var v = 0, steps = 0
+        while v != 50 { let n = BrightnessSync.rampStep(from: v, to: 50); XCTAssertGreaterThan(n, v); XCTAssertLessThanOrEqual(n, 50); v = n; steps += 1 }
+        XCTAssertLessThan(steps, 30)
+        XCTAssertEqual(BrightnessSync.rampStep(from: 20, to: 19), 19)
+        XCTAssertEqual(BrightnessSync.rampStep(from: 7, to: 7), 7)
+    }
+    func testMacBrightnessKeySteps() {
+        XCTAssertEqual(BrightnessSync.macStep(0.37, up: true, fine: false), 7.0 / 16)
+        XCTAssertEqual(BrightnessSync.macStep(0.37, up: false, fine: false), 5.0 / 16)
+        XCTAssertEqual(BrightnessSync.macStep(1, up: true, fine: false), 1)
+        XCTAssertEqual(BrightnessSync.macStep(0, up: false, fine: true), 0)
+        XCTAssertEqual(BrightnessSync.macStep(0.5, up: true, fine: true), 33.0 / 64)
+    }
+    func testOldSettingsDecodeWithoutSync() throws {
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"handleKeys":false}"#.utf8))
+        XCTAssertFalse(s.handleKeys)
+        XCTAssertEqual(s.brightnessSync, BrightnessSync())
+    }
 }

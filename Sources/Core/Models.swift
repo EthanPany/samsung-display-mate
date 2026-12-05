@@ -104,6 +104,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var poweredOffByApp: String?
     public var presets = Preset.defaults
     public var schedule = Schedule()
+    public var brightnessSync = BrightnessSync()
     public init() {}
 
     /// Missing keys fall back to defaults, so adding a setting never loses a saved pairing.
@@ -120,6 +121,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         poweredOffByApp = try c.decodeIfPresent(String.self, forKey: .poweredOffByApp)
         presets = try c.decodeIfPresent([Preset].self, forKey: .presets) ?? d.presets
         schedule = try c.decodeIfPresent(Schedule.self, forKey: .schedule) ?? d.schedule
+        brightnessSync = try c.decodeIfPresent(BrightnessSync.self, forKey: .brightnessSync) ?? d.brightnessSync
     }
 
     public static func load(_ d: UserDefaults = .standard) -> AppSettings {
@@ -129,6 +131,58 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
     public func save(_ d: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: "settings") }
+    }
+}
+
+/// Makes the monitor follow the brightness of the Mac's built-in display.
+public struct BrightnessSync: Codable, Equatable, Sendable {
+    public static let offsetRange = -50...50
+    public var enabled = false
+    /// Makes the monitor brighter (+) or darker (−) than the Mac, in percent, because panels differ at the same percentage.
+    /// It bends the curve instead of shifting it, so both displays still move together over the whole range.
+    public var offset = 0
+    /// Moves the monitor in small steps instead of jumping.
+    public var smooth = true
+    /// Switches the monitor's color tone while Night Shift is on.
+    public var followNightShift = false
+    public var nightShiftTone = "Warm2"
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = BrightnessSync()
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
+        offset = try c.decodeIfPresent(Int.self, forKey: .offset) ?? d.offset
+        smooth = try c.decodeIfPresent(Bool.self, forKey: .smooth) ?? d.smooth
+        followNightShift = try c.decodeIfPresent(Bool.self, forKey: .followNightShift) ?? d.followNightShift
+        nightShiftTone = try c.decodeIfPresent(String.self, forKey: .nightShiftTone) ?? d.nightShiftTone
+    }
+
+    /// The monitor value for a Mac brightness of 0...1.
+    /// A positive offset raises the dark end (0 % → offset) and a negative one lowers the bright end (100 % → 100 % + offset),
+    /// so every change on the Mac still changes the monitor.
+    public func target(forMac level: Double, in range: ClosedRange<Int>) -> Int {
+        let mac = min(max(level, 0), 1)
+        let o = Double(min(max(offset, Self.offsetRange.lowerBound), Self.offsetRange.upperBound)) / 100
+        let fraction = o >= 0 ? o + mac * (1 - o) : mac * (1 + o)
+        let span = Double(range.upperBound - range.lowerBound)
+        let v = Int((Double(range.lowerBound) + fraction * span).rounded())
+        return min(max(v, range.lowerBound), range.upperBound)
+    }
+
+    /// One brightness key press on the Mac's display, in 1/16 steps like macOS, or 1/64 for fine steps.
+    public static func macStep(_ level: Double, up: Bool, fine: Bool) -> Double {
+        let steps = fine ? 64.0 : 16.0
+        let next = ((min(max(level, 0), 1) * steps).rounded() + (up ? 1 : -1)) / steps
+        return min(max(next, 0), 1)
+    }
+
+    /// One step of a smooth transition: bigger steps when far away, single steps near the end.
+    public static func rampStep(from current: Int, to target: Int) -> Int {
+        let distance = target - current
+        guard distance != 0 else { return current }
+        let step = max(1, abs(distance) / 4)
+        return current + (distance > 0 ? step : -step)
     }
 }
 

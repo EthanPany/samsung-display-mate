@@ -98,6 +98,11 @@ struct PanelView: View {
             }
             QuickToggle(title: "Follow Mac Power", symbol: "power", isOn: model.settings.followPower) { model.settings.followPower.toggle() }
             QuickToggle(title: "Keyboard Keys", symbol: "keyboard", isOn: model.settings.handleKeys) { model.settings.handleKeys.toggle() }
+            if model.hasBuiltInDisplay {
+                QuickToggle(title: "Sync with Mac", symbol: "sun.max.circle", isOn: model.settings.brightnessSync.enabled) {
+                    model.settings.brightnessSync.enabled.toggle()
+                }
+            }
         }
 
         VStack(alignment: .leading, spacing: 6) {
@@ -340,6 +345,33 @@ struct AutomationTab: View {
                 Text("Power and input")
             } footer: {
                 Text("The monitor only turns off if it's showing the Mac, so anything playing on another input isn't interrupted.")
+            }
+            Section {
+                Toggle("Sync brightness with Mac", isOn: $model.settings.brightnessSync.enabled)
+                    .disabled(!model.hasBuiltInDisplay)
+                LabeledContent("Offset") {
+                    HStack {
+                        Slider(value: Binding(get: { Double(model.settings.brightnessSync.offset) },
+                                              set: { model.settings.brightnessSync.offset = Int($0.rounded()) }),
+                               in: Double(BrightnessSync.offsetRange.lowerBound)...Double(BrightnessSync.offsetRange.upperBound), step: 1)
+                        Text(model.settings.brightnessSync.offset.formatted(.number.sign(strategy: .always(includingZero: false))) + " %")
+                            .monospacedDigit().frame(width: 48, alignment: .trailing)
+                    }
+                }
+                .disabled(!model.settings.brightnessSync.enabled)
+                Toggle("Smooth transitions", isOn: $model.settings.brightnessSync.smooth)
+                    .disabled(!model.settings.brightnessSync.enabled)
+                Toggle("Warmer color tone while Night Shift is on", isOn: $model.settings.brightnessSync.followNightShift)
+                Picker("Night Shift color tone", selection: $model.settings.brightnessSync.nightShiftTone) {
+                    ForEach(["Standard", "Warm1", "Warm2"], id: \.self) { Text($0).tag($0) }
+                }
+                .disabled(!model.settings.brightnessSync.followNightShift)
+            } header: {
+                Text("Brightness sync")
+            } footer: {
+                Text(model.hasBuiltInDisplay
+                     ? "The monitor follows the Mac's built-in display: brightness keys, Touch Bar, Control Center and automatic brightness. The offset makes the monitor brighter or darker than the Mac, because panels look different at the same percentage. Both displays still change with every key press. Moving the monitor's own slider lasts until the Mac's brightness changes again."
+                     : "Needs the Mac's built-in display, so it's off in clamshell mode and on desktop Macs.")
             }
             Section("Schedule") {
                 Toggle("Change preset by time of day", isOn: $model.settings.schedule.enabled)
